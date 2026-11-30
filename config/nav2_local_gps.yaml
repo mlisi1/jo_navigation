@@ -60,7 +60,7 @@ controller_server:
       beta: 0.4
       lambda: 2.0
       v_linear_min: 0.2
-      v_linear_max: 1.5
+      v_linear_max: 1.0           # GPS missions: 1.0 m/s (it asked 1.5 and the base reached 1.39 m/s on 2026-11-30)
       v_angular_max: 2.0          # = the velocity smoother's limit: with 5 it asked up to 7.8 rad/s, the smoother cut it to 2 and the base turns ~1.2-1.6, so the controller overshot and kept correcting at the goal
       v_angular_min_in_place: 1.0
       slowdown_radius: 1.5
@@ -243,8 +243,8 @@ velocity_smoother:
     smoothing_frequency: 15.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [2.0, 0.0, 2.0]
-    min_velocity: [-2.0, 0.0, -2.0]
+    max_velocity: [1.0, 0.0, 2.0]   # the GPS missions' speed cap (was 2.0 m/s)
+    min_velocity: [-1.0, 0.0, -2.0]
     max_accel: [2.5, 0.0, 3.2]
     max_decel: [-2.5, 0.0, -3.2]
     odom_topic: "/odometry/local"
