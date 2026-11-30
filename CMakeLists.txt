@@ -16,6 +16,7 @@ install(
             scripts/heading_alignment_node.py
             scripts/csv_to_mission.py
             scripts/demo_circle.py
+            scripts/wait_lidar_ready.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

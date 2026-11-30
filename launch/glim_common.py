@@ -8,8 +8,10 @@ import os
 import re
 import shutil
 
-from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
-from launch.actions import DeclareLaunchArgument, LogInfo
+from ament_index_python.packages import (PackageNotFoundError, get_package_prefix,
+                                         get_package_share_directory)
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, RegisterEventHandler
+from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -33,6 +35,15 @@ def declare_glim_args(pkg_dir):
             default_value='base',
             description='Origin of the GLIM map/odom frames: base (initial base pose, x y z yaw, '
                         'so odometry starts at 0 like the EKF) or imu (initial IMU pose, upstream)'),
+        DeclareLaunchArgument(
+            'glim_wait_lidar',
+            default_value='true',
+            description='Start GLIM only once the VLP-16 is at speed with its lasers on '
+                        '(scripts/wait_lidar_ready.py, sensor web API). Skipped with use_sim_time'),
+        DeclareLaunchArgument(
+            'glim_lidar_ip',
+            default_value='192.168.1.201',
+            description='VLP-16 address for glim_wait_lidar'),
     ]
 
 
@@ -71,7 +82,7 @@ def glim_node(context, mode):
         if modules:
             params['extension_modules'] = modules
 
-    return [Node(
+    glim = Node(
         package='glim_ros',
         executable='glim_rosnode',
         output='screen',
@@ -83,7 +94,26 @@ def glim_node(context, mode):
         # GLIM saves its dump (graph, map.pcd, grid) after SIGINT; large maps need more than the
         # default 5 s before launch escalates to SIGTERM
         sigterm_timeout='30',
-    )]
+    )
+    if not is_true(context, 'glim_wait_lidar') or is_true(context, 'use_sim_time'):
+        return [glim]
+    # GLIM's LOOSE initialization uses the LiDAR odometry of its first second: started while the
+    # VLP-16 spins up (the host watchdog idles it at 300 rpm, lasers off) it began with a 5.8 m/s^2
+    # accelerometer bias and diverged (field bag 20261130_134042). Start it once the sensor is ready.
+    gate = ExecuteProcess(
+        cmd=[os.path.join(get_package_prefix('jo_navigation'), 'lib', 'jo_navigation', 'wait_lidar_ready.py'),
+             '--ip', LaunchConfiguration('glim_lidar_ip').perform(context)],
+        output='screen',
+        emulate_tty=True,
+    )
+
+    def after_gate(event, _context):
+        # 0 = ready (or timed out with a warning); anything else = interrupted (Ctrl-C): no GLIM
+        if event.returncode == 0:
+            return [glim]
+        return [LogInfo(msg=f'[jo_navigation] wait_lidar_ready exited with {event.returncode}: GLIM not started')]
+
+    return [gate, RegisterEventHandler(OnProcessExit(target_action=gate, on_exit=after_gate))]
 
 
 def rtabmap_available():
