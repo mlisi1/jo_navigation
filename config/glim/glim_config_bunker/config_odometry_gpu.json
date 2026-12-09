@@ -11,6 +11,9 @@
   // use_isam2_dogleg            : Use the dogleg optimizer as the backend of ISAM2 that is slow but more robust
   // isam2_relinearize_skip      :
   // isam2_relinearize_thresh    :
+  // isam2_relinearize_thresh_velocity : (jo-zotac GLIM patch) threshold for the velocity variables only; < 0 or
+  //                               absent = isam2_relinearize_thresh. 0.5: vibration-driven velocity updates (~0.15 m/s)
+  //                               otherwise force a batch re-solve every update while standing still (GLIM falls behind)
   // fix_imu_bias                : If true, disable IMU bias estimation and use the initial IMU bias
   //
   // --- Voxel params ---
@@ -46,6 +49,7 @@
     "use_isam2_dogleg": false,
     "isam2_relinearize_skip": 1,
     "isam2_relinearize_thresh": 0.1,
+    "isam2_relinearize_thresh_velocity": 0.5,
     "fix_imu_bias": false,
     // Voxel params
     "voxel_resolution": 0.1,
